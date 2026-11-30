@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { useDayEvents, useSettings, useToday } from "@/lib/client/hooks";
 import { timeLabel } from "@/lib/client/labels";
 import { usePendingDeletes } from "@/lib/client/pending-delete";
@@ -18,6 +19,7 @@ import {
   type Range,
 } from "@/lib/domain/nutrition";
 import { SectionTitle } from "../today/quick-tiles";
+import { EditSheet } from "../today/timeline";
 import { ProgressBar } from "../today/quick-tiles";
 
 /** Today's nutrition in detail: totals with ranges, targets and why, per meal, and what to add. */
@@ -32,6 +34,7 @@ export function NutritionScreen() {
   const settings = useSettings();
   const raw = useDayEvents(today);
   const pending = usePendingDeletes();
+  const [editingId, setEditingId] = useState<string | null>(null);
   if (!today || !raw) return <main className="h-64 animate-pulse rounded-[22px] bg-surface" aria-busy="true" />;
   const events = raw.filter((e) => !pending.has(e.id));
   const now = new Date();
@@ -40,6 +43,7 @@ export function NutritionScreen() {
   const behind = gaps(n, t, now, settings.tz);
   const auto = settings.protein_auto ? autoProtein(settings.weight_kg, settings.height_cm) : null;
   const meals = ofKind(events, "meal");
+  const editing = editingId ? events.find((e) => e.id === editingId && e.kind === "meal") : undefined;
 
   return (
     <main className="fade-in flex flex-col gap-6 pt-2">
@@ -105,7 +109,8 @@ export function NutritionScreen() {
               const a = mealAnalysisOf(m);
               const slot = mealSlotOf(m);
               return (
-                <li key={m.id} className="rounded-[22px] bg-surface p-4 shadow-card">
+                <li key={m.id}>
+                  <button type="button" onClick={() => setEditingId(m.id)} className="pressable block w-full rounded-[22px] bg-surface p-4 text-left shadow-card">
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="text-[16px] font-semibold">{slot ? SLOT[slot] : "Meal"}</span>
                     <span className="text-[13px] text-ink-3">{timeLabel(m, settings.tz)}</span>
@@ -123,14 +128,18 @@ export function NutritionScreen() {
                       ) : null}
                     </>
                   ) : (
-                    <p className="mt-0.5 text-[14px] text-ink-3">{m.meta?.ai_status === "pending" ? "Reading the photo..." : "Not read yet. Tap the meal on Today to describe it."}</p>
+                    <p className="mt-0.5 text-[14px] text-ink-3">{m.meta?.ai_status === "pending" ? "Reading the meal..." : "Not read yet. Tap to describe it."}</p>
                   )}
+                  {a ? <p className="mt-1.5 text-[12px] text-ink-3">Wrong food or amount? Tap to fix it.</p> : null}
+                  </button>
                 </li>
               );
             })}
           </ul>
         )}
       </section>
+
+      {editing ? <EditSheet event={editing} tz={settings.tz} onClose={() => setEditingId(null)} /> : null}
 
       <section aria-label="Your targets">
         <SectionTitle>Your targets</SectionTitle>

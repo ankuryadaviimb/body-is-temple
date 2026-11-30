@@ -1,5 +1,5 @@
 import "server-only";
-import { BODY_TREND_DAYS, bodyReadings, bodyTrend } from "@/lib/domain/body-trend";
+import { BODY_TREND_DAYS, bodyReadings, bodyTrend, mergeReadings, scaleReadings } from "@/lib/domain/body-trend";
 import { markerTrends, visitsForPrompt } from "@/lib/domain/records";
 import { computeTolerance } from "@/lib/domain/tolerance";
 import type { Settings } from "@/lib/domain/settings";
@@ -23,5 +23,5 @@ export async function loadCoachData(ctx: AuthedContext, settings: Settings, toda
   const byDay = groupByDay(events);
   // Today is still in progress, so its outcomes are left out of the patterns.
   const finished = new Map([...byDay].filter(([day]) => day < today));
-  return { byDay, memory, tolerance: computeTolerance(finished, settings), labs: markerTrends(documents), visits: visitsForPrompt(documents, today), body: bodyTrend(bodyReadings(weighIns), today) };
+  return { byDay, memory, tolerance: computeTolerance(finished, settings), labs: markerTrends(documents), visits: visitsForPrompt(documents, today), body: bodyTrend(mergeReadings(bodyReadings(weighIns), scaleReadings(documents)), today) };
 }

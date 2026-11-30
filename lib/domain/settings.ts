@@ -47,6 +47,11 @@ export const SettingsSchema = z.strictObject({
   /** Habit ladder progress, advanced by the server from completed days only. */
   ladder_index: z.int().min(0).max(20),
   ladder_since: z.iso.date().nullable(),
+  /**
+   * The person's fixes to meal reads ("AI said khichdi, it was kadhi chawal"), newest last.
+   * Shown to the AI on every meal read, so it stops repeating the same mistake.
+   */
+  meal_corrections: z.array(z.strictObject({ from: z.string().trim().min(1).max(120), to: z.string().trim().min(1).max(200) })).max(12),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 
@@ -73,10 +78,11 @@ export const DEFAULT_SETTINGS: Settings = {
   quiet_end_min: 7 * 60,
   ladder_index: 0,
   ladder_since: null,
+  meal_corrections: [],
 };
 
 /** Fields the user may change from the Settings screen (server-managed ones excluded). */
-export const SettingsUpdate = SettingsSchema.omit({ ladder_index: true, ladder_since: true }).partial();
+export const SettingsUpdate = SettingsSchema.omit({ ladder_index: true, ladder_since: true, meal_corrections: true }).partial();
 
 /**
  * Fills missing fields with defaults so older stored documents keep working. A field that
@@ -94,3 +100,13 @@ export function withDefaults(stored: unknown): Settings {
   return parsed.success ? parsed.data : DEFAULT_SETTINGS;
 }
 
+
+export type MealCorrection = Settings["meal_corrections"][number];
+
+/** Adds a fix, newest last. The same misread keeps only its latest fix; at most 12 are kept. */
+export function addMealCorrection(list: MealCorrection[], from: string, to: string): MealCorrection[] {
+  const f = from.trim().slice(0, 120);
+  const t = to.trim().slice(0, 200);
+  if (!f || !t || f.toLowerCase() === t.toLowerCase()) return list;
+  return [...list.filter((c) => c.from.toLowerCase() !== f.toLowerCase()), { from: f, to: t }].slice(-12);
+}

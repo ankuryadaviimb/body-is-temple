@@ -83,3 +83,29 @@ describe("Apple Health lines", () => {
     expect(importSummary(0, 0, undefined, TZ)).toMatch(/No weigh-ins found/);
   });
 });
+
+describe("PICOOC screenshots in the trend", () => {
+  const doc = (day: string, markers: { name: string; value: number; unit: string }[]) =>
+    ({
+      id: day,
+      kind: "body_scale",
+      title: "PICOOC scale",
+      doc_date: day,
+      notes: null,
+      status: "done",
+      pages: null,
+      mime: "image/jpeg",
+      created_at: `${day}T08:00:00Z`,
+      updated_at: `${day}T08:00:00Z`,
+      extraction: { doc_date: day, summary: [], markers: markers.map((m) => ({ ...m, raw_name: m.name, value_text: String(m.value), ref_low: null, ref_high: null, ref_text: null, flag: "unknown" })) },
+    }) as never;
+
+  it("reads weight and body fat from scale records and merges them with weigh-ins", async () => {
+    const { scaleReadings, mergeReadings } = await import("@/lib/domain/body-trend");
+    const scale = scaleReadings([doc("2026-06-02", [{ name: "Weight", value: 72, unit: "kg" }, { name: "Body fat", value: 24.1, unit: "%" }]), doc("2026-11-30", [{ name: "Weight", value: 78.4, unit: "kg" }])]);
+    expect(scale.map((r) => [r.day, r.kg, r.fat])).toEqual([["2026-06-02", 72, 24.1], ["2026-11-30", 78.4, null]]);
+    const merged = mergeReadings(bodyReadings([weighIn("2026-11-30", 78.2, 27.3)]), scale);
+    expect(merged.map((r) => [r.day, r.kg])).toEqual([["2026-06-02", 72], ["2026-11-30", 78.2]]);
+    expect(bodyTrend(merged, "2026-11-30")!.notable).toBe("Weight up 6.2 kg in 6 months, from 72 kg in June to 78.2 kg. Body fat 24.1% to 27.3%.");
+  });
+});

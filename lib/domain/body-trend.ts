@@ -1,4 +1,5 @@
 import type { StoredEvent } from "./events";
+import type { HealthDocument } from "./records";
 import { addDays, daysBetween } from "./time";
 
 /**
@@ -44,6 +45,38 @@ export function bodyReadings(events: StoredEvent[]): BodyReading[] {
     const r: BodyReading = { day: e.logical_day, at: e.occurred_at, kg: p.kg, fat };
     const seen = byDay.get(r.day);
     if (!seen || r.at < seen.at) byDay.set(r.day, seen && seen.fat !== null && r.fat === null ? { ...r, fat: seen.fat } : r);
+  }
+  return [...byDay.values()].sort((a, b) => a.day.localeCompare(b.day));
+}
+
+/**
+ * Readings from PICOOC scale screenshots (records of kind body_scale), so the trend works
+ * without the Apple Health Shortcut. Uses the "Weight" and "Body fat" values read from them.
+ */
+export function scaleReadings(docs: HealthDocument[]): BodyReading[] {
+  const out: BodyReading[] = [];
+  for (const d of docs) {
+    if (d.kind !== "body_scale" || !d.extraction) continue;
+    const weight = d.extraction.markers.find((m) => m.name.toLowerCase() === "weight" && typeof m.value === "number");
+    if (!weight || weight.value === null) continue;
+    const unit = (weight.unit ?? "kg").toLowerCase();
+    const kg = unit.startsWith("lb") ? weight.value * 0.45359237 : unit === "jin" ? weight.value / 2 : weight.value;
+    if (kg < 25 || kg > 300) continue;
+    const fatMarker = d.extraction.markers.find((m) => m.name.toLowerCase() === "body fat" && typeof m.value === "number");
+    const fat = fatMarker && fatMarker.value !== null && fatMarker.value >= 2 && fatMarker.value <= 75 ? fatMarker.value : null;
+    const day = d.doc_date ?? d.extraction.doc_date ?? d.created_at.slice(0, 10);
+    out.push({ day, at: `${day}T06:00:00.000Z`, kg: round1(kg), fat });
+  }
+  return out;
+}
+
+/** Weigh-ins and scale screenshots together: a weigh-in wins on a day that has both. */
+export function mergeReadings(weighIns: BodyReading[], scale: BodyReading[]): BodyReading[] {
+  const byDay = new Map<string, BodyReading>();
+  for (const r of scale) byDay.set(r.day, r);
+  for (const r of weighIns) {
+    const s = byDay.get(r.day);
+    byDay.set(r.day, s && r.fat === null && s.fat !== null ? { ...r, fat: s.fat } : r);
   }
   return [...byDay.values()].sort((a, b) => a.day.localeCompare(b.day));
 }

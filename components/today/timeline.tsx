@@ -7,7 +7,7 @@ import { analysisStuck, reanalyzeMeal, updateEvent } from "@/lib/client/log";
 import { retryFailed } from "@/lib/client/sync";
 import { usePendingDeletes } from "@/lib/client/pending-delete";
 import type { LocalEvent } from "@/lib/client/db";
-import { MEAL_SLOTS, type EventKind } from "@/lib/domain/events";
+import { MEAL_SLOTS, mealAnalysisOf, type EventKind } from "@/lib/domain/events";
 import { addDays, localParts, localToInstant } from "@/lib/domain/time";
 import { EventIcon } from "../event-visuals";
 import { TrashIcon } from "../icons";
@@ -94,9 +94,10 @@ export function Timeline({ events, tz, readOnly = false }: { events: LocalEvent[
   );
 }
 
-function EditSheet({ event, tz, onClose }: { event: LocalEvent; tz: string; onClose: () => void }) {
+/** Edit any entry. For a meal it starts with what the AI read, so a wrong item is one fix away. */
+export function EditSheet({ event, tz, onClose }: { event: LocalEvent; tz: string; onClose: () => void }) {
   const p = localParts(event.occurred_at, tz);
-  const { deleteWithUndo } = useToast();
+  const { deleteWithUndo, show } = useToast();
   const [time, setTime] = useState(`${String(p.hour).padStart(2, "0")}:${String(p.minute).padStart(2, "0")}`);
   const [date, setDate] = useState(p.date);
   const calendarToday = localParts(new Date(), tz).date;
@@ -108,7 +109,13 @@ function EditSheet({ event, tz, onClose }: { event: LocalEvent; tz: string; onCl
   const chosenAt = localToInstant(date, hh * 60 + mm, tz);
   const inFuture = chosenAt.getTime() > new Date().getTime() + 60_000;
   const [slot, setSlot] = useState<string | undefined>(event.payload.slot as string | undefined);
-  const [text, setText] = useState<string>(typeof event.payload.text === "string" ? event.payload.text : "");
+  const typed = typeof event.payload.text === "string" ? event.payload.text : "";
+  const read = event.kind === "meal" ? mealAnalysisOf(event) : null;
+  const aiRead = read ? read.items.map((i) => (i.qty && i.qty > 1 ? `${i.qty} ${i.name}` : i.name)).join(", ") : "";
+  // Typed words first; otherwise what the AI read, ready to correct.
+  const initialText = typed || aiRead;
+  const [text, setText] = useState<string>(initialText);
+  const textEdited = text.trim().length > 0 && text.trim() !== initialText.trim();
 
   async function save() {
     if (inFuture) return;
@@ -116,15 +123,16 @@ function EditSheet({ event, tz, onClose }: { event: LocalEvent; tz: string; onCl
     const payload: Record<string, unknown> = {};
     if (event.kind === "meal") {
       if (slot && slot !== event.payload.slot) payload.slot = slot;
-      if (text.trim()) payload.text = text.trim().slice(0, 500);
+      // Only a real change is sent: that is what makes the server read the meal again.
+      if (textEdited) payload.text = text.trim().slice(0, 500);
     }
     await updateEvent(event.id, { occurred_at: at, ...(Object.keys(payload).length ? { payload } : {}) });
+    if (textEdited) show("Saved. Reading the meal again with your words.", "info");
     onClose();
   }
 
   const status = event.meta?.ai_status;
   const canRetry = event.kind === "meal" && (status === "failed" || analysisStuck(event, new Date()));
-  const { show } = useToast();
 
   return (
     <Sheet open title={eventTitle(event)} onClose={onClose}>
@@ -161,6 +169,24 @@ function EditSheet({ event, tz, onClose }: { event: LocalEvent; tz: string; onCl
           Read this meal again
         </button>
       ) : null}
+      {event.kind === "meal" ? (
+        <label className="mb-5 block">
+          <span className="mb-2 block text-[13px] font-semibold uppercase tracking-wide text-ink-3">What was it?</span>
+          <textarea
+            value={text}
+            maxLength={500}
+            rows={2}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="e.g. kadhi chawal, 1 bowl; 2 roti"
+            className="w-full resize-none rounded-2xl bg-surface-2 px-4 py-3 text-base leading-snug"
+          />
+          <span className="mt-1.5 block text-[13px] leading-relaxed text-ink-3">
+            {aiRead && !typed
+              ? "This is what Temple read from the photo. Fix any item or amount and save: it reads the meal again with your words, and remembers the fix."
+              : "Name the foods and amounts. Saving a change reads the meal again with your words."}
+          </span>
+        </label>
+      ) : null}
       <Choice label="Day" value={date} onChange={setDate} options={dayOptions} />
       <label className="mb-5 block">
         <span className="mb-2 block text-[13px] font-semibold uppercase tracking-wide text-ink-3">Time</span>
@@ -175,16 +201,6 @@ function EditSheet({ event, tz, onClose }: { event: LocalEvent; tz: string; onCl
             onChange={(v) => setSlot(v)}
             options={MEAL_SLOTS.map((s) => ({ value: s, label: s === "late" ? "Late" : s[0].toUpperCase() + s.slice(1) }))}
           />
-          <label className="mb-5 block">
-            <span className="mb-2 block text-[13px] font-semibold uppercase tracking-wide text-ink-3">What was it?</span>
-            <input
-              value={text}
-              maxLength={500}
-              onChange={(e) => setText(e.target.value)}
-              placeholder="e.g. 2 roti, dal, curd (helps if the photo was unclear)"
-              className="h-12 w-full rounded-2xl bg-surface-2 px-4 text-base"
-            />
-          </label>
         </>
       ) : null}
       <div className="flex gap-3">

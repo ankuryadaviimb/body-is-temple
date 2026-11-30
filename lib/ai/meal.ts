@@ -38,7 +38,7 @@ export async function analyzeMealEvent(ctx: AuthedContext, event: StoredEvent, s
     return;
   }
 
-  const full: ContentPart[] = [...(image ? [image] : []), { type: "text", text: mealUserPrompt(payload.slot ?? null, payload.text ?? null) }];
+  const full: ContentPart[] = [...(image ? [image] : []), { type: "text", text: mealUserPrompt(payload.slot ?? null, payload.text ?? null, settings.meal_corrections) }];
   const accept = (text: string) => normalizeMealAnalysis(extractJsonObject(text)) !== null;
   const opts = { tz: settings.tz, maxTokens: 1200, temperature: 0.1, jsonObject: true };
   try {

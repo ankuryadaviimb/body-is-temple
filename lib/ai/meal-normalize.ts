@@ -28,10 +28,21 @@ Rules:
 - confidence: 0 to 1. If the photo is not food, return empty items, empty tags, zero ranges and confidence 0.
 - notes: null, or one short sentence about the food only. Never describe people, places or text that is not about the food.`;
 
-export function mealUserPrompt(slotHint: MealSlot | null, description: string | null): string {
+export function mealUserPrompt(
+  slotHint: MealSlot | null,
+  description: string | null,
+  corrections: { from: string; to: string }[] = [],
+): string {
   const parts = ["Identify this meal."];
   if (slotHint) parts.push(`It was eaten as ${slotHint}.`);
-  if (description) parts.push(`Description: ${description.slice(0, 500)}`);
+  if (description) {
+    // The person's own words win: a photo of kadhi chawal can look like khichdi.
+    parts.push(
+      `The person says this meal is: "${description.slice(0, 500)}". Trust their words for which foods these are and how much, even if the photo looks like something else. Use the photo only for portion sizes and for anything they did not mention.`,
+    );
+  }
+  const past = corrections.slice(-8).map((c) => `"${c.from.slice(0, 80)}" was really "${c.to.slice(0, 120)}"`);
+  if (past.length) parts.push(`Earlier meals this person corrected (the reading was wrong): ${past.join("; ")}. Do not repeat these mistakes.`);
   return parts.join(" ");
 }
 

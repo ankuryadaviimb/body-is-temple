@@ -6,7 +6,10 @@ import { DOC_KIND_LABEL, normalizeExtraction, readPolicy, redactPages, type DocE
 import type { Settings } from "@/lib/domain/settings";
 import type { AuthedContext } from "@/lib/supabase/server";
 import { HttpError } from "@/lib/http/guard";
+import { scaleReadings } from "@/lib/domain/body-trend";
+import { listWeighIns } from "./events";
 import { readMedia, removeStoredFile } from "./media";
+import { loadSettings, saveSettings } from "./settings";
 import { pdfRows } from "./pdf-text";
 
 /**
@@ -148,9 +151,25 @@ export async function extractDocument(ctx: AuthedContext, doc: HealthDocument, s
     if (extraction?.doc_date) {
       await ctx.supabase.from("health_documents").update({ doc_date: extraction.doc_date }).eq("user_id", ctx.userId).eq("id", doc.id).is("doc_date", null);
     }
+    if (doc.kind === "body_scale" && extraction) await followScaleWeight(ctx).catch(() => undefined);
   } catch (err) {
     const reason = err instanceof Error ? err.message.slice(0, 60) : "unknown";
     console.error(JSON.stringify({ level: "warn", task: "document_extract", reason }));
     await updateDocument(ctx, doc.id, { status: "failed" }).catch(() => undefined);
   }
+}
+
+/**
+ * After a PICOOC screenshot is read: if it is now the newest scale reading, its weight
+ * becomes the weight in settings, so protein and calorie targets follow the scale.
+ */
+async function followScaleWeight(ctx: AuthedContext): Promise<void> {
+  const readings = scaleReadings(await listDocuments(ctx));
+  const newest = readings.sort((a, b) => a.day.localeCompare(b.day)).at(-1);
+  if (!newest) return;
+  // A weigh-in from Apple Health on that day or later is newer: it already set the weight.
+  if ((await listWeighIns(ctx, newest.day)).length > 0) return;
+  const settings = await loadSettings(ctx);
+  if (settings.weight_kg === newest.kg) return;
+  await saveSettings(ctx, { ...settings, weight_kg: newest.kg });
 }
