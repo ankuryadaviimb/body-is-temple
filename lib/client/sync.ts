@@ -380,6 +380,7 @@ export async function refreshFromServer(): Promise<TodaySnapshot | null> {
       recentVisitCounts: snap.recentVisitCounts,
       coachCard: snap.coachCard ?? null,
       coachCardPending: snap.coachCardPending ?? false,
+      body: snap.body ?? null,
       fetchedAt: Date.now(),
     };
     await kvSet("snapshot", cached);

@@ -7,6 +7,7 @@ import { LADDER } from "@/lib/domain/ladder";
 import { memoryForPrompt, type MemoryFile, type MemorySlug } from "@/lib/domain/memory";
 import { dailyTargets } from "@/lib/domain/nutrition";
 import type { Settings } from "@/lib/domain/settings";
+import { bodyForPrompt, type BodyTrend } from "@/lib/domain/body-trend";
 import { labsForPrompt, type MarkerTrend } from "@/lib/domain/records";
 import { describeFinding, MIN_DAYS, type ToleranceReport } from "@/lib/domain/tolerance";
 import { addDays, formatClock, localParts, zoneDisplay } from "@/lib/domain/time";
@@ -28,6 +29,8 @@ export type CoachData = {
   labs?: MarkerTrend[];
   /** Recent doctor visits: the person's notes and what was read (empty when none). */
   visits?: string;
+  /** Weight and body fat over months, computed by code (null when there are no readings). */
+  body?: BodyTrend | null;
 };
 
 export function groupByDay(events: StoredEvent[]): Map<string, StoredEvent[]> {
@@ -44,6 +47,7 @@ const MEMORY_BY_INTENT: Record<CoachIntent, MemorySlug[]> = {
   gas: ["profile", "gut", "foods", "notes"],
   ate_right: ["profile", "foods", "fitness", "notes"],
   dinner: ["profile", "foods", "fitness", "notes"],
+  weight: ["profile", "foods", "fitness", "experiments", "notes"],
   free: ["profile", "gut", "fitness", "foods", "experiments", "questions", "notes"],
 };
 const CARD_MEMORY: MemorySlug[] = ["profile", "gut", "fitness", "foods", "experiments", "notes"];
@@ -145,6 +149,7 @@ export function askPrompt(input: {
     `LOGS (last ${DIGEST_DAYS} days, oldest first):\n${logsText(data.byDay, today, settings, true)}`,
     `PATTERNS:\n${patternsText(data.tolerance)}`,
     ...(data.labs?.length ? [`LABS (from uploaded reports, latest first):\n${labsForPrompt(data.labs)}`] : []),
+    ...(data.body ? [`BODY (weigh-ins, changes computed by the app, exact):\n${bodyForPrompt(data.body)}`] : []),
     ...(data.visits ? [`DOCTOR VISITS (latest first):\n${data.visits}`] : []),
     `EVIDENCE:\n${evidenceText(evidenceFor(input.intent))}`,
   ];
@@ -167,6 +172,7 @@ export function cardPrompt(input: { data: CoachData; settings: Settings; today: 
     `THIS MORNING SO FAR:\n${dayDigest(today, data.byDay.get(today) ?? [], settings.tz, "today", settings)}`,
     `PATTERNS:\n${patternsText(data.tolerance)}`,
     ...(data.labs?.length ? [`LABS (from uploaded reports, latest first):\n${labsForPrompt(data.labs)}`] : []),
+    ...(data.body ? [`BODY (weigh-ins, changes computed by the app, exact):\n${bodyForPrompt(data.body)}`] : []),
     ...(data.visits ? [`DOCTOR VISITS (latest first):\n${data.visits}`] : []),
     `EVIDENCE:\n${evidenceText(evidenceFor("morning"))}`,
   ].join("\n\n");

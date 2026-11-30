@@ -170,6 +170,28 @@ export async function listEvents(ctx: AuthedContext, fromDay: string, toDay: str
   return all;
 }
 
+/** Weigh-ins only, from a day on (for the months-long weight trend). */
+export async function listWeighIns(ctx: AuthedContext, fromDay: string): Promise<StoredEvent[]> {
+  const all: StoredEvent[] = [];
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const { data, error } = await ctx.supabase
+      .from("events")
+      .select(COLUMNS)
+      .eq("user_id", ctx.userId)
+      .eq("kind", "weigh_in")
+      .gte("logical_day", fromDay)
+      .is("deleted_at", null)
+      .order("occurred_at")
+      .order("id")
+      .range(page * PAGE, page * PAGE + PAGE - 1);
+    if (error) throw new Error("event_read_failed");
+    const rows = (data ?? []) as StoredEvent[];
+    all.push(...rows);
+    if (rows.length < PAGE) break;
+  }
+  return all;
+}
+
 /** Recomputes logical days for events between local midnight and noon on one date. */
 export async function recomputeMorning(ctx: AuthedContext, date: string, settings: Settings): Promise<void> {
   const from = localToInstant(date, 0, settings.tz).toISOString();

@@ -6,6 +6,7 @@ import { useState } from "react";
 import { ApiError, apiSend } from "@/lib/client/api";
 import { clearDevice } from "@/lib/client/db";
 import { useSettings, useSyncState } from "@/lib/client/hooks";
+import { HealthImportRow } from "./health-import";
 import { downloadExport } from "@/lib/client/export";
 import { refreshFromServer, retryFailed, stopSync, syncNow, unsyncedCount } from "@/lib/client/sync";
 import { SettingsUpdate, type Settings } from "@/lib/domain/settings";
@@ -293,6 +294,7 @@ function SettingsForm({ initial }: { initial: Settings }) {
 
       <Group title="Your data" note="Every entry saves on this phone first and in your own database within seconds. The free database plan keeps no backups, so export a copy now and then.">
         <SyncRow />
+        <HealthImportRow />
         <button
           type="button"
           disabled={exporting}

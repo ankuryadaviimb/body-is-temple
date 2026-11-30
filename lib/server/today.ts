@@ -1,4 +1,5 @@
 import "server-only";
+import { BODY_TREND_DAYS, bodyReadings, bodyTrend } from "@/lib/domain/body-trend";
 import { ofKind } from "@/lib/domain/day";
 import type { StoredEvent } from "@/lib/domain/events";
 import { ladderState } from "@/lib/domain/ladder";
@@ -9,7 +10,7 @@ import { computeStreak, isOnTrack } from "@/lib/domain/streak";
 import { addDays, daysBetween, localParts, localToInstant } from "@/lib/domain/time";
 import type { AuthedContext } from "@/lib/supabase/server";
 import { getCoachCard } from "./coach-card";
-import { anchorsBetween, listEvents } from "./events";
+import { anchorsBetween, listEvents, listWeighIns } from "./events";
 import { loadSettings, saveSettings } from "./settings";
 
 export const HISTORY_DAYS = 60;
@@ -42,7 +43,10 @@ export async function buildToday(ctx: AuthedContext): Promise<{ snapshot: TodayS
   let settings = await loadSettings(ctx);
   const today = await currentDay(ctx, settings);
   const from = addDays(today, -(HISTORY_DAYS - 1));
-  const events = await listEvents(ctx, from, today);
+  const [events, weighIns] = await Promise.all([
+    listEvents(ctx, from, today),
+    listWeighIns(ctx, addDays(today, -BODY_TREND_DAYS)).catch(() => []),
+  ]);
   const byDay = groupByDay(events);
 
   const firstDay = events[0]?.logical_day ?? today;
@@ -82,6 +86,7 @@ export async function buildToday(ctx: AuthedContext): Promise<{ snapshot: TodayS
       recentVisitCounts,
       coachCard: card.card,
       coachCardPending: needsCard || card.status === "pending",
+      body: bodyTrend(bodyReadings(weighIns), today),
     },
     needsCard,
   };

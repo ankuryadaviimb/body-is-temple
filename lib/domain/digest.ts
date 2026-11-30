@@ -93,7 +93,10 @@ export function dayDigest(day: string, events: StoredEvent[], tz: string, label?
     if (p) parts.push(`symptom ${p.type}${p.severity ? ` ${p.severity}/3` : ""}${p.text ? `: ${p.text.slice(0, 60)}` : ""}`);
   }
   for (const n of ofKind(events, "note")) parts.push(`note: ${(payloadOf(n, "note")?.text ?? "").slice(0, 100)}`);
-  for (const w of ofKind(events, "weigh_in")) parts.push(`weight ${payloadOf(w, "weigh_in")?.kg} kg`);
+  for (const w of ofKind(events, "weigh_in")) {
+    const p = payloadOf(w, "weigh_in");
+    parts.push(`weight ${p?.kg} kg${typeof p?.body_fat_pct === "number" ? `, body fat ${p.body_fat_pct}%` : ""}`);
+  }
   for (const n of ofKind(events, "nap")) {
     const m = payloadOf(n, "nap")?.minutes;
     parts.push(`nap at ${clock(n.occurred_at, tz)}${typeof m === "number" ? ` for ${m} min` : " (still napping or end not logged)"}`);

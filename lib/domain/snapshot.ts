@@ -1,3 +1,4 @@
+import type { BodyTrend } from "./body-trend";
 import type { StoredCoachCard } from "./coach/card";
 import type { StoredEvent } from "./events";
 import type { Settings } from "./settings";
@@ -16,6 +17,8 @@ export type TodaySnapshot = {
   coachCard?: StoredCoachCard | null;
   /** True while the morning card is being written; the phone checks back shortly. */
   coachCardPending?: boolean;
+  /** Weight and body fat over months (optional so older cached snapshots still load). */
+  body?: BodyTrend | null;
 };
 
 /** The cached part of the snapshot kept on the device (events live in their own table). */

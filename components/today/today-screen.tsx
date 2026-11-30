@@ -49,6 +49,7 @@ import { UsualFoodGrid } from "./meal-composer";
 import { NapCard } from "./nap-card";
 import { StreakSheet } from "./streak-sheet";
 import { MorningCardView } from "./morning-card";
+import { BodyTrendCard } from "./body-card";
 import { MoreSheet } from "./more-sheet";
 import { BackFromToiletCard, NextUpCard } from "./next-up-card";
 import { CornerPill, ProgressBar, RailButton, SectionTitle, Tile } from "./quick-tiles";
@@ -381,6 +382,8 @@ export function TodayScreen() {
       </section>
 
       <FuelCard events={events} settings={settings} />
+
+      {snapshot?.body?.notable ? <BodyTrendCard trend={snapshot.body} /> : null}
 
       {coachCard && !morning ? <CoachCardView card={coachCard} /> : null}
 

@@ -64,7 +64,7 @@ export function eventTitle(e: StoredEvent): string {
     case "workout":
       return `${String(p.type)} ${p.duration_min} min`;
     case "weigh_in":
-      return `Weight ${p.kg} kg`;
+      return `Weight ${p.kg} kg${typeof p.body_fat_pct === "number" ? `, body fat ${p.body_fat_pct}%` : ""}`;
     case "mood":
       return `Mood ${p.level} of 5`;
     case "stress":

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { askCoach, deleteCoachMessage, refreshCoach, refreshInsights, refreshMemory, retryCoach, takePendingAsk, useCoachMessages, useInsights, useMemory } from "@/lib/client/coach";
 import { COACH_CHIPS, classifyIntent, type CoachChip } from "@/lib/domain/coach/intents";
 import type { CoachMessage } from "@/lib/domain/coach/message";
-import { BookIcon, ChartIcon, NoteIcon, ChevronRightIcon, FeatherIcon, PlateIcon, SeatIcon, SendIcon, SpoonIcon, SunIcon, TrashIcon, WindIcon } from "../icons";
+import { BookIcon, ChartIcon, NoteIcon, ChevronRightIcon, FeatherIcon, PlateIcon, ScaleIcon, SeatIcon, SendIcon, SpoonIcon, SunIcon, TrashIcon, WindIcon } from "../icons";
 import { SectionTitle } from "../today/quick-tiles";
 import { useToast } from "../toast";
 import { AnswerView } from "./answer-view";
@@ -18,6 +18,7 @@ const CHIP_ICON: Record<CoachChip["intent"], { Icon: typeof SeatIcon; tint: stri
   heavy: { Icon: FeatherIcon, tint: "bg-gut/15 text-gut" },
   ate_right: { Icon: PlateIcon, tint: "bg-move/15 text-move" },
   dinner: { Icon: SpoonIcon, tint: "bg-fuel/15 text-fuel" },
+  weight: { Icon: ScaleIcon, tint: "bg-move/15 text-move" },
 };
 
 function when(iso: string): string {

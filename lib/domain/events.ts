@@ -131,7 +131,13 @@ export const PayloadSchemas = {
     feel: z.enum(["easy", "ok", "hard"]).optional(),
     pelvic_pressure: z.boolean().optional(),
   }),
-  weigh_in: z.strictObject({ kg: z.number().min(25).max(300) }),
+  weigh_in: z.strictObject({
+    kg: z.number().min(25).max(300),
+    // From a smart scale through Apple Health (PICOOC writes these), when present.
+    body_fat_pct: z.number().min(2).max(75).optional(),
+    lean_kg: z.number().min(10).max(200).optional(),
+    bmi: z.number().min(10).max(80).optional(),
+  }),
   mood: z.strictObject({ level: z.int().min(1).max(5) }),
   stress: z.strictObject({ level: z.int().min(1).max(5) }),
   intimacy: z.strictObject({}),

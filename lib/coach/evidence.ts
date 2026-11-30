@@ -74,6 +74,11 @@ export const EVIDENCE: EvidenceCard[] = [
     source: "ISSN position stand on protein and exercise (2017)",
   },
   {
+    id: "steady_weight",
+    text: "For weight loss, guidance favours a slow, steady pace of about 0.5 to 1 kg a week at most, through a small calorie gap kept up over months, more daily movement and regular meals. Crash diets and skipped meals tend to backfire.",
+    source: "NICE guidance on overweight and obesity management",
+  },
+  {
     id: "late_dinner",
     text: "Eating 2 to 3 hours before bed gives the stomach time to empty, which eases reflux and night-time bloating for many people.",
     source: "Reflux and meal timing guidance (ACG 2022 GERD guideline)",
@@ -88,6 +93,7 @@ const PRIORITY: Record<CoachIntent, string[]> = {
   gas: ["red_flags", "gas_foods", "walk", "late_dinner", "stress"],
   ate_right: ["red_flags", "gas_foods", "protein", "walk"],
   dinner: ["red_flags", "gas_foods", "late_dinner", "protein"],
+  weight: ["steady_weight", "protein", "walk", "late_dinner"],
   free: ["red_flags", "biofeedback", "no_strain", "fissure", "breath_lifting", "psyllium"],
 };
 
