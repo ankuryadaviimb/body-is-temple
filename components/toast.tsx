@@ -82,7 +82,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={{ show, showFeedback, logged, deleteWithUndo }}>
       {children}
-      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-50 flex flex-col items-center gap-2 px-4" aria-live="polite">
+      {/* Above sheets (z-50, portaled later in the page), so an error shown while a sheet is open is seen. */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-[60] flex flex-col items-center gap-2 px-4" aria-live="polite">
         {toasts.map((t) => {
           const tone = TONE_ICON[t.tone];
           const Icon = t.icon === "trash" ? TrashIcon : tone.Icon;

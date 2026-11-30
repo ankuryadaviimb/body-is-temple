@@ -68,6 +68,9 @@ export async function uploadDocument(
   } catch (err) {
     if (err instanceof ApiError && err.status === 415) throw new UploadError("That file type is not supported. Use a PDF or a photo.");
     if (err instanceof ApiError && err.status === 413) throw new UploadError("That file is over 4 MB.");
+    if (err instanceof ApiError && err.status === 401) throw new UploadError("Signed out. Sign in again, then add it once more.");
+    if (err instanceof ApiError && err.status >= 500) throw new UploadError(`The server could not save it (${err.status}). Try again in a minute.`);
+    if (err instanceof ApiError) throw new UploadError(`Could not upload (${err.status}): ${err.message}`);
     throw new UploadError("Could not upload. Check your connection and try again.");
   }
 }
