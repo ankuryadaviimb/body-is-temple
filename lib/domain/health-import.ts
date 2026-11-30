@@ -106,3 +106,26 @@ export function importSummary(saved: number, total: number, latest: ImportedWeig
   const fresh = saved === 0 ? "All already in Temple." : `${saved} new or updated.`;
   return `Temple has ${total} weigh-ins from Apple Health. ${fresh}${latest ? ` Latest: ${latest.payload.kg} kg${fat} on ${when}.` : ""}`;
 }
+
+/**
+ * The ready-made Shortcut sends each measure as columns, one value per line, in the same
+ * order: wd (weight dates, ISO 8601), wv (weight values), wu (weight units), fd and fv (body
+ * fat dates and values), ld/lv/lu (lean mass) and bd/bv (BMI). This turns them into lines.
+ */
+export function linesFromColumns(body: Record<string, unknown>): string {
+  const col = (key: string): string[] => {
+    const v = body[key];
+    const text = Array.isArray(v) ? v.map(String).join("\n") : typeof v === "string" ? v : "";
+    return text.split(/\r?\n/).map((x) => x.trim()).filter((x) => x.length > 0);
+  };
+  const out: string[] = [];
+  const add = (type: string, dates: string[], values: string[], units: string[], fallbackUnit: string) => {
+    if (dates.length !== values.length) return;
+    dates.forEach((d, i) => out.push(`${type};${d};${values[i]};${units.length === dates.length ? units[i] : fallbackUnit}`));
+  };
+  add("W", col("wd"), col("wv"), col("wu"), "kg");
+  add("F", col("fd"), col("fv"), [], "%");
+  add("L", col("ld"), col("lv"), col("lu"), "kg");
+  add("B", col("bd"), col("bv"), [], "count");
+  return out.join("\n");
+}

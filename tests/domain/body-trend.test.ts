@@ -109,3 +109,19 @@ describe("PICOOC screenshots in the trend", () => {
     expect(bodyTrend(merged, "2026-11-30")!.notable).toBe("Weight up 6.2 kg in 6 months, from 72 kg in June to 78.2 kg. Body fat 24.1% to 27.3%.");
   });
 });
+
+describe("ready-made Shortcut columns", () => {
+  it("zips dates, values and units into lines", async () => {
+    const { linesFromColumns } = await import("@/lib/domain/health-import");
+    const text = linesFromColumns({
+      wd: "2026-11-29T07:35:00+05:30\n2026-11-30T07:41:12+05:30",
+      wv: "78.6\n78.2",
+      wu: "kg\nkg",
+      fd: "2026-11-30T07:41:12+05:30",
+      fv: "0.273",
+    });
+    expect(text).toBe("W;2026-11-29T07:35:00+05:30;78.6;kg\nW;2026-11-30T07:41:12+05:30;78.2;kg\nF;2026-11-30T07:41:12+05:30;0.273;%");
+    expect(parseHealthLines(text).readings.at(-1)).toMatchObject({ payload: { kg: 78.2, body_fat_pct: 27.3 } });
+    expect(linesFromColumns({ wd: "2026-11-29T07:35:00+05:30", wv: "1\n2" })).toBe("");
+  });
+});

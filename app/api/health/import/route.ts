@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { importDay, importSummary, parseHealthLines } from "@/lib/domain/health-import";
+import { importDay, importSummary, linesFromColumns, parseHealthLines } from "@/lib/domain/health-import";
 import { clientIp, rateLimit } from "@/lib/http/guard";
 import { anonClient, hashImportKey, looksLikeImportKey, weighInId } from "@/lib/server/health-import";
 
@@ -15,7 +15,8 @@ function reply(text: string, status = 200): NextResponse {
 /**
  * POST /api/health/import, called by the Apple Health Shortcut with
  *   Authorization: Bearer <import key from Settings>
- * and a JSON body {"lines": "W;<ISO time>;<value>;<unit>\n..."} (or the lines as plain text).
+ * and a JSON body {"lines": "W;<ISO time>;<value>;<unit>\n..."} (or the lines as plain text), or
+ * the ready-made Shortcut's columns {"wd", "wv", "wu", "fd", "fv"} (dates, values, units).
  * Adds weigh-ins (weight, body fat, lean mass, BMI) and nothing else.
  */
 export async function POST(req: Request) {
@@ -33,8 +34,8 @@ export async function POST(req: Request) {
     const raw = await req.text();
     if (raw.length > MAX_BYTES) return reply("Too much data at once. Use a shorter date range.", 413);
     if ((req.headers.get("content-type") ?? "").includes("application/json")) {
-      const body = JSON.parse(raw) as { lines?: unknown };
-      text = Array.isArray(body.lines) ? body.lines.map(String).join("\n") : typeof body.lines === "string" ? body.lines : "";
+      const body = JSON.parse(raw) as Record<string, unknown>;
+      text = Array.isArray(body.lines) ? body.lines.map(String).join("\n") : typeof body.lines === "string" ? body.lines : linesFromColumns(body);
     } else {
       text = raw;
     }
