@@ -209,6 +209,9 @@ describe("what may be read by AI", () => {
       expect(readPolicy(kind, "application/pdf")).toEqual({ defaultRead: false, mode: "free_text", providers: ["cloudflare"] });
     }
     expect(readPolicy("blood_report", "image/jpeg")).toEqual({ defaultRead: false, mode: "photo", providers: ["cloudflare"] });
+    // A scale screenshot is uploaded to be read: on by default, whole photo, Cloudflare only.
+    expect(readPolicy("body_scale", "image/jpeg")).toEqual({ defaultRead: true, mode: "photo", providers: ["cloudflare"] });
+    expect(readPolicy("body_scale", "application/pdf")).toEqual({ defaultRead: true, mode: "free_text", providers: ["cloudflare"] });
   });
 });
 

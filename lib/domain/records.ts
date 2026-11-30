@@ -9,11 +9,12 @@ export { canonicalMarker };
  * values become trends. No I/O here.
  */
 
-export const DOC_KINDS = ["blood_report", "consultation", "prescription", "scan", "other"] as const;
+export const DOC_KINDS = ["blood_report", "body_scale", "consultation", "prescription", "scan", "other"] as const;
 export type DocKind = (typeof DOC_KINDS)[number];
 
 export const DOC_KIND_LABEL: Record<DocKind, string> = {
   blood_report: "Blood report",
+  body_scale: "PICOOC scale",
   consultation: "Consultation",
   prescription: "Prescription",
   scan: "Scan or imaging",
@@ -74,15 +75,18 @@ export const DocumentMeta = z.strictObject({
 
 /**
  * How a record may be read by AI. Nothing is read without the person's OK: the upload
- * sheet has a "Read the values with AI" switch (on by default only for a blood report PDF,
+ * sheet has a "Read the values with AI" switch (on by default for a blood report PDF,
  * where only result lines leave), and a stored record has a "Read with AI" button.
  * - A blood report PDF: result rows only, names and details removed; Groq (zero data
  *   retention), then Cloudflare.
  * - Any other PDF is free text, where a name cannot always be found: Cloudflare only.
  * - A photo cannot be redacted at all: Cloudflare only.
+ * - A smart scale screenshot (PICOOC) is read by default: it holds body measures the person
+ *   uploads to have read, and like any photo it goes whole, to Cloudflare only.
  */
 export type ReadPolicy = { defaultRead: boolean; mode: "results" | "free_text" | "photo"; providers: ("groq" | "cloudflare")[] };
 export function readPolicy(kind: DocKind, mime: string | null): ReadPolicy {
+  if (kind === "body_scale") return { defaultRead: true, mode: mime === "application/pdf" ? "free_text" : "photo", providers: ["cloudflare"] };
   if (mime !== "application/pdf") return { defaultRead: false, mode: "photo", providers: ["cloudflare"] };
   if (kind === "blood_report") return { defaultRead: true, mode: "results", providers: ["groq", "cloudflare"] };
   return { defaultRead: false, mode: "free_text", providers: ["cloudflare"] };
@@ -279,7 +283,7 @@ export function labRedFlags(trends: MarkerTrend[], now: Date = new Date()): stri
 export function visitsForPrompt(docs: HealthDocument[], today: string, limit = 3): string {
   const since = new Date(`${today}T12:00:00Z`).getTime() - 365 * 86_400_000;
   return docs
-    .filter((d) => d.kind !== "blood_report" && (d.notes || d.extraction?.summary.length))
+    .filter((d) => d.kind !== "blood_report" && d.kind !== "body_scale" && (d.notes || d.extraction?.summary.length))
     .map((d) => ({ d, date: d.doc_date ?? d.created_at.slice(0, 10) }))
     .filter(({ date }) => new Date(`${date}T12:00:00Z`).getTime() >= since)
     .sort((a, b) => b.date.localeCompare(a.date))

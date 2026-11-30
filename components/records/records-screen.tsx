@@ -206,7 +206,7 @@ function AddSheet({ onClose }: { onClose: () => void }) {
       <Choice label="What is it?" value={kind} onChange={setKind} options={DOC_KINDS.map((k) => ({ value: k, label: DOC_KIND_LABEL[k] }))} />
       <label className="mb-4 block">
         <span className="mb-2 block text-[13px] font-semibold uppercase tracking-wide text-ink-3">Title (optional)</span>
-        <input value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} placeholder={`e.g. ${kind === "blood_report" ? "Full body checkup" : DOC_KIND_LABEL[kind]}`} className="h-12 w-full rounded-2xl bg-surface-2 px-4 text-[16px] outline-none" />
+        <input value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} placeholder={`e.g. ${kind === "blood_report" ? "Full body checkup" : kind === "body_scale" ? "Morning weigh-in" : DOC_KIND_LABEL[kind]}`} className="h-12 w-full rounded-2xl bg-surface-2 px-4 text-[16px] outline-none" />
       </label>
       <label className="mb-4 block">
         <span className="mb-2 block text-[13px] font-semibold uppercase tracking-wide text-ink-3">Date on the report (optional)</span>
