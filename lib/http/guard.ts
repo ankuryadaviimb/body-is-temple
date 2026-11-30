@@ -2,7 +2,7 @@ import "server-only";
 import { NextResponse } from "next/server";
 import type { z } from "zod";
 import { env } from "@/lib/env";
-import { AuthError } from "@/lib/supabase/server";
+import { AuthError, AuthUnavailableError } from "@/lib/supabase/server";
 
 /**
  * Request guards for API routes.
@@ -66,6 +66,7 @@ export function json(data: unknown, status = 200): NextResponse {
 /** Maps any thrown error to a safe response. Logs a short, non-sensitive line. */
 export function handleError(err: unknown, route: string): NextResponse {
   if (err instanceof AuthError) return json({ error: "Not signed in" }, 401);
+  if (err instanceof AuthUnavailableError) return json({ error: "Could not reach the server, try again" }, 503);
   if (err instanceof HttpError) return json({ error: err.publicMessage }, err.status);
   const name = err instanceof Error ? err.name : "UnknownError";
   console.error(JSON.stringify({ level: "error", route, error: name }));

@@ -1,9 +1,9 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { isAuthRetryableFetchError, type SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { env, isAllowedEmail } from "@/lib/env";
-import { SESSION_COOKIE_OPTIONS, sessionCookieOptions, sessionIsFresh } from "./cookie-options";
+import { isSessionRemoval, SESSION_COOKIE_OPTIONS, sessionCookieOptions, sessionIsFresh } from "./cookie-options";
 
 /**
  * Supabase is only ever called from the server. The browser never sees a Supabase
@@ -11,7 +11,19 @@ import { SESSION_COOKIE_OPTIONS, sessionCookieOptions, sessionIsFresh } from "./
  * signed-in user, so row-level security applies to all of them.
  */
 
-export async function supabaseServer(): Promise<SupabaseClient> {
+type ServerClientOptions = {
+  /**
+   * Data requests pass true. When a token renewal fails there (Supabase refused it, or the
+   * link to Supabase dropped), the auth library deletes every session cookie. Several data
+   * requests renew at once when the app wakes, so one refused renewal used to sign the phone
+   * out while the session was still good. With this on, a write that only deletes is
+   * skipped: the request still answers 401, the app checks once more, and only page loads
+   * (proxy.ts) and sign-out ever clear the cookies.
+   */
+  keepSessionOnFailedRefresh?: boolean;
+};
+
+export async function supabaseServer(opts: ServerClientOptions = {}): Promise<SupabaseClient> {
   const store = await cookies();
   const { SUPABASE_URL, SUPABASE_ANON_KEY } = env();
   return createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
@@ -19,6 +31,8 @@ export async function supabaseServer(): Promise<SupabaseClient> {
     cookies: {
       getAll: () => store.getAll(),
       setAll: (toSet) => {
+        // A renewal writes the new session (with values); only a session removal is all blanks.
+        if (opts.keepSessionOnFailedRefresh && isSessionRemoval(toSet)) return;
         try {
           for (const { name, value, options } of toSet) {
             store.set(name, value, sessionCookieOptions(options));
@@ -40,11 +54,19 @@ export class AuthError extends Error {
   }
 }
 
+/** Supabase could not be reached to check the session: not a sign-out, so try again later. */
+export class AuthUnavailableError extends Error {
+  constructor() {
+    super("Sign-in check unavailable");
+  }
+}
+
 /** Verifies the session (JWT checked by Supabase) and the allowed-email list. */
 export async function requireUser(): Promise<AuthedContext> {
-  const supabase = await supabaseServer();
+  const supabase = await supabaseServer({ keepSessionOnFailedRefresh: true });
   const { data, error } = await supabase.auth.getClaims();
   const claims = data?.claims;
+  if (error && isAuthRetryableFetchError(error)) throw new AuthUnavailableError();
   if (error || !claims?.sub) throw new AuthError();
   const email = typeof claims.email === "string" ? claims.email : null;
   if (!isAllowedEmail(email)) throw new AuthError();

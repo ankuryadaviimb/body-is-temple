@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SESSION_MAX_AGE_S, sessionCookieOptions, sessionIsFresh } from "@/lib/supabase/cookie-options";
+import { isSessionRemoval, SESSION_MAX_AGE_S, sessionCookieOptions, sessionIsFresh } from "@/lib/supabase/cookie-options";
 
 describe("session freshness (shared by the proxy and the server)", () => {
   const now = Date.UTC(2026, 10, 1) ;
@@ -29,5 +29,17 @@ describe("session freshness (shared by the proxy and the server)", () => {
     expect(sessionCookieOptions({ maxAge: 0 }).maxAge).toBe(0);
     expect(sessionCookieOptions({ maxAge: 400 }).maxAge).toBe(SESSION_MAX_AGE_S);
     expect(sessionCookieOptions(undefined)).toMatchObject({ httpOnly: true, sameSite: "lax", path: "/" });
+  });
+});
+
+describe("isSessionRemoval", () => {
+  it("is true only when every write is blank (a failed renewal)", () => {
+    expect(isSessionRemoval([{ value: "" }, { value: "" }])).toBe(true);
+  });
+  it("is false for a renewal that also clears a leftover chunk", () => {
+    expect(isSessionRemoval([{ value: "" }, { value: "base64-abc" }])).toBe(false);
+  });
+  it("is false for an empty write list", () => {
+    expect(isSessionRemoval([])).toBe(false);
   });
 });

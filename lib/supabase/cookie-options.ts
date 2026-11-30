@@ -31,3 +31,12 @@ export function sessionIsFresh(claims: { amr?: unknown } | null | undefined, now
   const age = nowMs / 1000 - Math.max(...times);
   return age <= SESSION_MAX_AGE_S;
 }
+
+/**
+ * True when a cookie write from the auth library only deletes the session (every value
+ * blank). That happens when a token renewal fails. A renewal that succeeds always writes
+ * the new session, sometimes together with blank writes for leftover chunks.
+ */
+export function isSessionRemoval(toSet: readonly { value: string }[]): boolean {
+  return toSet.length > 0 && toSet.every((c) => c.value === "");
+}

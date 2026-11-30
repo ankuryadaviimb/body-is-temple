@@ -1,8 +1,9 @@
 import { createServerClient } from "@supabase/ssr";
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { env, isAllowedEmail } from "@/lib/env";
 import { buildCsp, newNonce } from "@/lib/http/csp";
-import { SESSION_COOKIE_OPTIONS, sessionCookieOptions, sessionIsFresh } from "@/lib/supabase/cookie-options";
+import { isSessionRemoval, SESSION_COOKIE_OPTIONS, sessionCookieOptions, sessionIsFresh } from "@/lib/supabase/cookie-options";
 
 /**
  * Runs before every page request:
@@ -38,6 +39,12 @@ export async function proxy(request: NextRequest) {
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll: (toSet) => {
+        // A failed renewal makes the auth library delete the session. Tab prefetches and data
+        // requests renew at the same moment when the app wakes, so one refused renewal here
+        // used to sign the phone out while another request had just renewed it. Keep the
+        // cookies: a dead session still lands on /login, and signing in replaces them.
+        // Deliberate removals (expired or refused sessions) are cleared explicitly below.
+        if (isSessionRemoval(toSet)) return;
         for (const { name, value } of toSet) request.cookies.set(name, value);
         requestHeaders.set("cookie", request.cookies.toString());
         response = NextResponse.next({ request: { headers: requestHeaders } });
@@ -48,13 +55,19 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  const { data } = await supabase.auth.getClaims();
+  const { data, error } = await supabase.auth.getClaims();
+  const path = request.nextUrl.pathname;
+  // Supabase could not be reached (slow network, cold start). That says nothing about the
+  // session, so open the app instead of the sign-in page: app pages are empty shells and
+  // every API request checks the session itself.
+  if (error && isAuthRetryableFetchError(error) && !PUBLIC_PATHS.has(path)) {
+    return withSecurityHeaders(response);
+  }
   const claims = data?.claims;
   const hasSession = Boolean(claims?.sub);
   // The same rules as every server check (allowed email, 90-day cap), so the proxy never
   // sends someone back into the app that the app itself would refuse.
   const signedIn = hasSession && isAllowedEmail(typeof claims?.email === "string" ? claims.email : null) && sessionIsFresh(claims);
-  const path = request.nextUrl.pathname;
 
   if (hasSession && !signedIn) {
     // An expired or refused session: end it and clear its cookies, so /login can load.
