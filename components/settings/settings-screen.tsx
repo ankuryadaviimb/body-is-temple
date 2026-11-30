@@ -360,7 +360,7 @@ function SyncRow() {
     : !sync.online
       ? "Offline. Entries wait safely on this phone."
       : sync.pending > 0
-        ? `${sync.pending} waiting to sync`
+        ? `${sync.pending} waiting to sync${sync.lastError ? `. Last try: ${sync.lastError.replace(/^\d{3}\s+/, "")}` : ""}`
         : when
           ? `All saved. Last synced at ${when}.`
           : "All saved.";

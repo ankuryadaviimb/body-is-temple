@@ -23,7 +23,7 @@ async function handle<T>(res: Response): Promise<T> {
   }
   // A Wi-Fi login page or proxy answers with HTML: that is not the server saying yes.
   if (!(res.headers.get("content-type") ?? "").includes("application/json")) {
-    throw new ApiError(res.ok ? 502 : res.status, "Unexpected response");
+    throw new ApiError(res.ok ? 502 : res.status, res.status >= 500 ? "The server is not answering" : "Unexpected response");
   }
   const body = (await res.json().catch(() => ({}))) as { error?: string } & T;
   if (!res.ok) throw new ApiError(res.status, body.error ?? "Request failed");

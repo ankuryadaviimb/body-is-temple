@@ -31,6 +31,8 @@ const BaseSchema = z.object({
   GEMINI_API_KEY: z.string().min(20).optional(),
   /** Which provider reads meal and stool photos first. Gemini is opt-in only. */
   AI_PHOTO_PROVIDER: z.enum(["cloudflare", "groq", "gemini"]).default("cloudflare"),
+  /** Optional. When set, Vercel sends it with cron calls and the keep-alive requires it. */
+  CRON_SECRET: z.string().min(16).optional(),
 });
 
 const EnvSchema = BaseSchema.superRefine((e, ctx) => {

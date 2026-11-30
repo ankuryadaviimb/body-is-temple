@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { refreshFromServer, syncNow, unsyncedCount } from "@/lib/client/sync";
+import { lastSyncProblem, refreshFromServer, syncNow, unsyncedCount } from "@/lib/client/sync";
 
 /**
  * Pull down at the top of a screen to sync now: sends anything waiting on the phone,
@@ -16,6 +16,7 @@ const THRESHOLD = 72;
 export function PullToRefresh() {
   const [phase, setPhase] = useState<Phase>("idle");
   const [pending, setPending] = useState(0);
+  const [problem, setProblem] = useState<string | null>(null);
   const start = useRef<number | null>(null);
   const phaseRef = useRef<Phase>("idle");
 
@@ -45,10 +46,12 @@ export function PullToRefresh() {
         return;
       }
       set("syncing");
-      await syncNow();
+      // A slow upload keeps going in the background; the pull never spins for more than 20 s.
+      await Promise.race([syncNow(), new Promise((r) => setTimeout(r, 20_000))]);
       const snap = await refreshFromServer();
       const left = await unsyncedCount();
       setPending(left);
+      setProblem(left > 0 ? lastSyncProblem() : null);
       set(snap ? "done" : "offline");
       setTimeout(() => {
         if (phaseRef.current === "done" || phaseRef.current === "offline") set("idle");
@@ -76,7 +79,7 @@ export function PullToRefresh() {
           ? "Syncing..."
           : phase === "done"
             ? pending > 0
-              ? `${pending} not saved to the server yet`
+              ? `${pending} not saved yet${problem ? `: ${problem}` : ""}`
               : "All saved. Up to date."
             : "Offline. Your logs are safe on this phone.";
   return (

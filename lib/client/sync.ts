@@ -36,6 +36,13 @@ function emit(patch: Partial<SyncState>) {
   listeners.forEach((l) => l(state));
 }
 
+/** Why the last sync stopped, in plain words (no status code), or null when it went through. */
+export function lastSyncProblem(): string | null {
+  const e = state.lastError;
+  if (!e) return null;
+  return e.replace(/^\d{3}\s+/, "");
+}
+
 export function onSyncState(listener: (s: SyncState) => void): () => void {
   listeners.add(listener);
   listener(state);
@@ -75,7 +82,17 @@ async function protectedIds(): Promise<Set<string>> {
 const isPermanent = (err: unknown) =>
   err instanceof ApiError && err.status >= 400 && err.status < 500 && err.status !== 401 && err.status !== 408 && err.status !== 429;
 
-const errorText = (err: unknown) => (err instanceof ApiError ? `${err.status} ${err.message}` : err instanceof Error ? err.message : "error").slice(0, 120);
+const errorText = (err: unknown) =>
+  (err instanceof ApiError
+    ? `${err.status} ${err.message}`
+    : err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError")
+      ? "The upload took too long"
+      : err instanceof TypeError
+        ? "No connection to the server"
+        : err instanceof Error
+          ? err.message
+          : "error"
+  ).slice(0, 120);
 
 async function markFailed(op: OutboxOp, err: unknown) {
   await db().transaction("rw", db().outbox, db().events, async () => {
