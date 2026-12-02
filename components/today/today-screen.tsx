@@ -260,7 +260,7 @@ export function TodayScreen() {
         </div>
       </header>
 
-      {!wake && !nightTime ? (
+      {!wake && morning ? (
         <button type="button" onClick={() => void goodMorning()} className="pressable -mt-2 flex h-14 items-center gap-3 rounded-2xl bg-surface px-4 text-left shadow-card">
           <span className="flex size-9 items-center justify-center rounded-full bg-fuel/15 text-fuel">
             <SunIcon className="size-5" />
